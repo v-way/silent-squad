@@ -1288,10 +1288,10 @@ body #stage #intro{background:#081018 url(mini-end.webp) center/contain no-repea
 <div id="intro">
 <div class="flurries" aria-hidden="true"></div>
 <section id="loading">
-<video id="film" muted playsinline webkit-playsinline preload="auto" poster="mini-clock.webp" disablepictureinpicture>
+<video id="film" playsinline webkit-playsinline preload="auto" poster="mini-clock.webp" disablepictureinpicture>
 </video>
 <img id="filmEnd" hidden src="mini-end.webp" alt="">
-<button id="filmSound" type="button">开启声音</button>
+<button id="filmSound" type="button">静音</button>
 <script>
 (()=>{
  const v=document.getElementById("film"),end=document.getElementById("filmEnd"),btn=document.getElementById("filmSound")
@@ -1303,7 +1303,7 @@ body #stage #intro{background:#081018 url(mini-end.webp) center/contain no-repea
  v.onplaying=ready
  function finish(){
   if(stopped)return
-  stopped=true;btn.hidden=true;end.hidden=false;v.hidden=true;v.pause()
+  stopped=true;disarm();btn.hidden=true;end.hidden=false;v.hidden=true;v.pause()
   v.querySelectorAll('source').forEach(el=>el.remove());v.removeAttribute('src');v.load()
   if(url)URL.revokeObjectURL(url)
   ready();watch.disconnect()
@@ -1314,9 +1314,22 @@ body #stage #intro{background:#081018 url(mini-end.webp) center/contain no-repea
  watch.observe(document.body,{attributes:true,attributeFilter:["data-screen","class"]})
  v.onended=v.onerror=finish
  btn.hidden=true
+ function disarm(){
+  document.removeEventListener("click",unlock,true)
+  document.removeEventListener("keydown",unlock,true)
+ }
+ function setMuted(value){
+  v.muted=value
+  btn.textContent=value?"开启声音":"静音"
+ }
+ function unlock(e){
+  if(!e.isTrusted||btn.contains(e.target)||e.key==="Tab"||e.repeat)return
+  disarm();setMuted(false);v.play().catch(finish)
+ }
  btn.onclick=e=>{
-  e.stopPropagation();v.muted=!v.muted;btn.textContent=v.muted?"开启声音":"静音"
-  if(v.paused)v.play().catch(finish)
+  e.stopPropagation();disarm()
+  setMuted(v.paused?false:!v.muted)
+  if(v.paused||!v.muted)v.play().catch(finish)
  }
  const clip=v.canPlayType('video/webm; codecs="vp9, opus"')==="probably"?"2027-tiny.webm":"2027-mini.mp4"
  fetch(clip,{signal:controller.signal,priority:"high",cache:"force-cache"}).then(r=>{
@@ -1325,7 +1338,15 @@ body #stage #intro{background:#081018 url(mini-end.webp) center/contain no-repea
  }).then(blob=>{
   if(stopped)return
   url=URL.createObjectURL(blob);v.src=url;btn.hidden=false
-  v.play().catch(()=>{if(!stopped){btn.textContent="播放短片";ready()}})
+  setMuted(false)
+  v.play().catch(error=>{
+   if(stopped)return
+   if(error.name!=="NotAllowedError"){finish();return}
+   setMuted(true)
+   document.addEventListener("click",unlock,true)
+   document.addEventListener("keydown",unlock,true)
+   v.play().catch(()=>{if(!stopped&&v.paused){btn.textContent="播放短片";ready()}})
+  })
  }).catch(finish)
 })()
 </script>
